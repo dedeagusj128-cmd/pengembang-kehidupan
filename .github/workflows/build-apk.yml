@@ -1,0 +1,60 @@
+
+name: Build APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - utama
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'android-app.zip'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Siapkan Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ekstrak proyek Android
+        run: |
+          unzip android-app.zip -d android-app
+          PROJECT_DIR=$(dirname "$(find android-app -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Proyek Gradle tidak ditemukan"
+            exit 1
+          fi
+
+      - name: Bangun APK
+        run: |
+          cd "$PROJECT_DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Simpan APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pengembang-Kehidupan-APK
+          path: android-app/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
